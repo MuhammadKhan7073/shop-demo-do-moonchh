@@ -117,7 +117,7 @@ function refresh(announce) {
   ['#barTotal', '#sheetTotal', '#counterTotal'].forEach(s => { $(s).textContent = total; });
   // a demo has no number: WhatsApp then lets you choose who gets it
   if (SHOP.whatsapp || SHOP.demo) { $('#send').href = `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(message())}`; $('#send').hidden = false; }
-  if (announce) { clearTimeout(liveT); liveT = setTimeout(() => { $('#live').textContent = `${word('picked', { n })}, ${word('total')} ${total}`; }, 600); }
+  if (announce) { clearTimeout(liveT); liveT = setTimeout(() => { $('#live').textContent = `${word('picked', { n })}${lang === 'ur' ? '،' : ','} ${word('total')} ${total}`; }, 600); }
 }
 $('#showList').addEventListener('click', () => sheet.showModal());
 $('#toCounter').addEventListener('click', () => { sheet.close(); counter.showModal(); });
