@@ -163,7 +163,8 @@ function setLang(to) {
   const ur = to === 'ur', root = document.documentElement; root.lang = to; root.dir = ur ? 'rtl' : 'ltr';
   $$('[data-ur]').forEach(n => { n.dataset.en ??= n.textContent; n.textContent = ur ? n.dataset.ur : n.dataset.en; });
   if ($('#lang')) { $('#lang').textContent = ur ? 'English' : 'اردو'; $('#lang').lang = ur ? 'en' : 'ur'; }
-  buildMenu(); refresh(false); showOpen();
+  document.title = say(SHOP.title);
+  buildMenu(); refresh(false); showOpen(); dispatchEvent(new Event('shoplang'));
 }
 if ($('#lang')) $('#lang').addEventListener('click', () => setLang(lang === 'ur' ? 'en' : 'ur'));
 setLang(lang);

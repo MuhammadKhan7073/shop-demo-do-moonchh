@@ -10,6 +10,15 @@
   const cv = q('#gameCanvas'), cx = cv.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const N = 720, G = 60, C = N / G, BG = SHOP.game.background, RGB = [1, 3, 5].map(i => parseInt(BG.slice(i, i + 2), 16)), SHOPNAME = SHOP.name[0];
+  /* The English text is the key, src/words.json has the Urdu. put() remembers it, so the language can change at any moment. */
+  const T = (en, n = '') => (lang === 'ur' && SHOP.game.ur[en] || en).replace('{n}', n).replace('{shop}', say(SHOP.name));
+  const put = (node, en, n = '') => { node.dataset.t = en; node.dataset.n = n; const s = T(en, n); if (node.textContent !== s) node.textContent = s; };
+  const face = (size, bold) => lang === 'ur' ? `${bold} ${Math.round(size * .8)}px Urdu, Body, Arial, sans-serif` : `${bold} ${size}px Body, Arial, sans-serif`;
+  function relabel() {
+    box.querySelectorAll('[data-t]').forEach(n => put(n, n.dataset.t, n.dataset.n));
+    box.querySelectorAll('[data-label]').forEach(n => n.setAttribute('aria-label', T(n.dataset.label)));
+    if (lang === 'ur') document.fonts.load('700 46px Urdu', 'آ');       // the picture needs the letters ready
+  }
   const TOOLS = { clippers: { r: 40 }, scissors: { r: 36 }, razor: { r: 27 } };
   const PEOPLE = [
     { id: 'student', name: 'The student', secs: 14, sway: 1.1, face: [351, 352, 62, 64], chin: 512, half: 142, beard: 999, skin: '#e8a779',
@@ -214,8 +223,8 @@
     }
     const word = shoutT > 0 ? shout : jam > 0 ? 'Too hot! Wait.' : warn;
     if (word && state === 'play') {
-      cx.font = '700 58px Body, Arial, sans-serif'; cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 13; cx.strokeStyle = '#0b0b0b';
-      cx.strokeText(word, 360, 78); cx.fillStyle = shoutT > 0 ? '#ffb39c' : '#fff'; cx.fillText(word, 360, 78);
+      cx.font = face(58, 700); cx.direction = lang === 'ur' ? 'rtl' : 'ltr'; cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 13; cx.strokeStyle = '#0b0b0b';
+      const y = lang === 'ur' ? 96 : 78, line1 = T(word); cx.strokeText(line1, 360, y); cx.fillStyle = shoutT > 0 ? '#ffb39c' : '#fff'; cx.fillText(line1, 360, y);
     }
   }
 
@@ -256,13 +265,13 @@
   const done = () => { const u = Object.keys(layers).filter(t => count[t]); return Math.round(100 * u.reduce((a, t) => a + share(t), 0) / Math.max(1, u.length)); };
   function hud() {
     q('#gameTime').style.transform = `scaleX(${Math.max(0, time / PEOPLE[who].secs)})`;
-    q('#gameDone').textContent = Math.max(0, Math.ceil(time)) + 's';
+    put(q('#gameDone'), '{n}s', Math.max(0, Math.ceil(time)));
     for (const b of box.querySelectorAll('[data-tool]')) {
       const t = b.dataset.tool;
       b.style.setProperty('--left', count[t] ? share(t) : 0); b.classList.toggle('done', count[t] > 0 && !left[t]);
     }
   }
-  function marks() { q('#gameLives').textContent = lives === 1 ? 'Last chance' : `${Math.max(0, lives)} chances`; }
+  function marks() { put(q('#gameLives'), lives === 1 ? 'Last chance' : '{n} chances', Math.max(0, lives)); }
   function pick(t) {
     if (state !== 'play' || !count[t]) return;
     tool = t; prev = null; if (hand) hand.on = false;
@@ -282,11 +291,11 @@
     const kinds = [...Array(p.sneeze || 0).fill('sneeze'), ...Array(p.call || 0).fill('call')].sort(() => Math.random() - .5);
     events = kinds.map((kind, n) => ({ kind, at: 4 + (n + Math.random() * .6) * (p.secs - 8) / kinds.length }));
     state = 'ready'; draw(); marks(); hud();
-    q('#gameWho').textContent = p.name; q('#gameSay').textContent = p.say;
-    q('#gameLevel').textContent = `Customer ${i + 1} of 3`; q('#gameTip').replaceChildren(...p.tip.map(([t, words]) => {
+    put(q('#gameWho'), p.name); put(q('#gameSay'), p.say);
+    put(q('#gameLevel'), 'Customer {n} of 3', i + 1); q('#gameTip').replaceChildren(...p.tip.map(([t, words]) => {
       const li = document.createElement('li');
       if (t) { const c = document.createElement('canvas'); c.width = 150; c.height = 170; const g = c.getContext('2d'); g.translate(75, t === 'clippers' ? 36 : 72); icon(g, t, false); li.append(c); }
-      li.append(words);
+      { const s = document.createElement('span'); put(s, words); li.append(s); }
       return li;
     }));
     box.querySelectorAll('[data-tool]').forEach(b => { b.disabled = !count[b.dataset.tool]; });
@@ -304,7 +313,7 @@
     points += got; rows.push({ who, pct, ok });
     draw(); hud();
     p.shot = sheetOf(); p.shot.getContext('2d').drawImage(cv, 0, 0);
-    q('#gameSay').textContent = ok ? (lives === 3 ? 'Perfect. Not one mistake!' : 'Fresh. I will allow it.') : lives <= 0 ? `Enough! I am going to ${SHOPNAME}.` : 'Time is up. I am leaving like this?!';
+    put(q('#gameSay'), ok ? (lives === 3 ? 'Perfect. Not one mistake!' : 'Fresh. I will allow it.') : lives <= 0 ? 'Enough! I am going to {shop}.' : 'Time is up. I am leaving like this?!');
     beep(ok ? 660 : 140, .5, ok ? 'triangle' : 'sawtooth', .08);
     setTimeout(() => {
       if (state !== 'between') return;
@@ -317,8 +326,8 @@
     let best = 0;
     try { best = Number(localStorage.getItem(SHOP.slug + '-best')) || 0; localStorage.setItem(SHOP.slug + '-best', String(Math.max(best, points))); } catch (e) {}
     q('#gameScore').textContent = points.toLocaleString('en-PK');
-    q('#gameVerdict').textContent = [`The student ran away. Leave it to ${SHOPNAME}.`, 'One happy customer. The uncle wants a refund.', 'So close. The groom is getting married in a cap.', `All three! ${SHOPNAME} has a job for you.`][won];
-    q('#gameBest').textContent = best >= points && best ? `Your best is ${best.toLocaleString('en-PK')}` : 'New best';
+    put(q('#gameVerdict'), ['The student ran away. Leave it to {shop}.', 'One happy customer. The uncle wants a refund.', 'So close. The groom is getting married in a cap.', 'All three! {shop} has a job for you.'][won]);
+    if (best >= points && best) put(q('#gameBest'), 'Your best is {n}', best.toLocaleString('en-PK')); else put(q('#gameBest'), 'New best');
     show('#gameOver'); q('#gameAgain').focus({ preventScroll: true });
   }
   async function start() {
@@ -374,17 +383,18 @@
     c.width = 1080; c.height = 1350;
     const css = getComputedStyle(document.documentElement), col = k => css.getPropertyValue('--' + k).trim();
     g.fillStyle = BG; g.fillRect(0, 0, 1080, 1350);
+    const ur = lang === 'ur'; if (ur) g.direction = 'rtl';
     g.textAlign = 'center'; g.fillStyle = '#ede5d8';
-    g.font = '400 66px Display, Georgia, serif'; g.fillText('I tried to be a barber', 540, 150);
+    g.font = ur ? face(80, 400) : '400 66px Display, Georgia, serif'; g.fillText(T('I tried to be a barber'), 540, 150);
     const did = rows.filter(r => PEOPLE[r.who].shot), x0 = 540 - (did.length * 340 - 20) / 2;
     did.forEach((r, i) => {
       const x = x0 + i * 340;
       g.drawImage(PEOPLE[r.who].shot, 60, 0, 600, 720, x, 230, 320, 384);
-      g.font = '700 40px Body, Arial, sans-serif'; g.fillText(r.ok ? 'Fresh' : 'Walked out', x + 160, 680);
+      g.font = face(40, 700); g.fillText(T(r.ok ? 'Fresh' : 'Walked out'), x + 160, 680);
     });
     g.fillStyle = col('board'); g.font = '400 200px Display, Georgia, serif'; g.fillText(points.toLocaleString('en-PK'), 540, 960);
-    g.fillStyle = '#ede5d8'; g.font = '600 48px Body, Arial, sans-serif'; g.fillText('Can you beat me?', 540, 1090);
-    g.fillStyle = '#fff'; g.font = '400 38px Body, Arial, sans-serif'; g.fillText(`${SHOPNAME}, ${SHOP.game.place}${SHOP.demo ? ' (demo)' : ''}`, 540, 1260);
+    g.fillStyle = '#ede5d8'; g.font = face(54, 600); g.fillText(T('Can you beat me?'), 540, 1090);
+    g.fillStyle = '#fff'; g.font = face(40, 400); g.fillText(`${say(SHOP.name)}${ur ? '،' : ','} ${ur ? document.querySelector('#visit-title').textContent : SHOP.game.place}${SHOP.demo ? ' ' + T('(demo)') : ''}`, 540, 1260);
     return new Promise(r => c.toBlob(r, 'image/jpeg', .9));
   }
   q('#gameShare').addEventListener('click', async () => {
@@ -397,12 +407,13 @@
     window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
   });
   q('#gameBook').addEventListener('click', () => { selected.add(SHOP.game.book); save(); refresh(true); sheet.showModal(); });
-  { const b = ITEMS.find(i => i.id === SHOP.game.book); q('#gameBook').textContent = `Get the real cut, ${money(b.price)}`; }
+  { const b = ITEMS.find(i => i.id === SHOP.game.book); put(q('#gameBook'), 'Get the real cut, {n}', money(b.price)); }
   q('#gamePlay').addEventListener('click', start);
   q('#gameAgain').addEventListener('click', start);
   q('#gameReady').addEventListener('click', play);
   q('#gameStop').addEventListener('click', stop);
-  q('#gameSound').addEventListener('click', e => { quiet = !quiet; if (quiet) hum(false); else audio(); e.currentTarget.setAttribute('aria-pressed', String(!quiet)); e.currentTarget.textContent = quiet ? 'Sound off' : 'Sound on'; });
+  q('#gameSound').addEventListener('click', e => { quiet = !quiet; if (quiet) hum(false); else audio(); e.currentTarget.setAttribute('aria-pressed', String(!quiet)); put(e.currentTarget, quiet ? 'Sound off' : 'Sound on'); });
+  addEventListener('shoplang', () => { relabel(); if (state === 'play') stop(); }); relabel();
 
   /* First customer waits in the chair once the game is near the screen. */
   new IntersectionObserver(([e], o) => {
